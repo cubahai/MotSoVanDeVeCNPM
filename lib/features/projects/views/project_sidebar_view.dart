@@ -1,21 +1,32 @@
 import 'package:flutter/material.dart';
 
 import '../models/project_model.dart';
+import '../../workspaces/models/workspace_model.dart';
 
 class ProjectSidebarView extends StatelessWidget {
+  final List<WorkspaceModel> workspaces;
+  final WorkspaceModel? selectedWorkspace;
   final List<ProjectModel> projects;
   final ProjectModel? selectedProject;
   final String userEmail;
   final ValueChanged<String> onProjectSelected;
+  final ValueChanged<String> onWorkspaceSelected;
+  final VoidCallback onCreateWorkspace;
+  final VoidCallback onAddMember;
   final VoidCallback onCreateProject;
   final VoidCallback onSignOut;
 
   const ProjectSidebarView({
     super.key,
+    required this.workspaces,
+    required this.selectedWorkspace,
     required this.projects,
     required this.selectedProject,
     required this.userEmail,
     required this.onProjectSelected,
+    required this.onWorkspaceSelected,
+    required this.onCreateWorkspace,
+    required this.onAddMember,
     required this.onCreateProject,
     required this.onSignOut,
   });
@@ -23,6 +34,10 @@ class ProjectSidebarView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatarChar = userEmail.isNotEmpty ? userEmail[0].toUpperCase() : 'U';
+    final selectedWorkspaceId = selectedWorkspace?.id;
+    final hasSelectedWorkspace =
+        selectedWorkspaceId != null &&
+        workspaces.any((workspace) => workspace.id == selectedWorkspaceId);
 
     return Container(
       width: 260,
@@ -68,11 +83,59 @@ class ProjectSidebarView extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: hasSelectedWorkspace
+                            ? selectedWorkspaceId
+                            : null,
+                        isExpanded: true,
+                        hint: const Text(
+                          'Workspace',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                        items: workspaces
+                            .map(
+                              (workspace) => DropdownMenuItem(
+                                value: workspace.id,
+                                child: Text(
+                                  workspace.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (id) {
+                          if (id != null) onWorkspaceSelected(id);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Thêm thành viên',
+                  onPressed: selectedWorkspace == null ? null : onAddMember,
+                  icon: const Icon(Icons.person_add_alt_1_outlined),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Row(
               children: [
                 const Text(
-                  'DỰ ÁN CỦA BẠN',
+                  'DỰ ÁN',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -159,21 +222,29 @@ class ProjectSidebarView extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: onCreateProject,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Tạo dự án mới'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF2563EB),
-                  side: const BorderSide(color: Color(0xFFBFDBFE)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: selectedWorkspace == null ? null : onCreateProject,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tạo dự án mới'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2563EB),
+                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: onCreateWorkspace,
+                  icon: const Icon(Icons.add_business_outlined, size: 18),
+                  label: const Text('Tạo workspace'),
+                ),
+              ],
             ),
           ),
           Container(

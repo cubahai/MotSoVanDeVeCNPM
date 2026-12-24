@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../features/tasks/models/task_model.dart';
 import '../../features/tasks/models/comment_model.dart';
 import '../../data/datasources/remote/auth_service.dart';
@@ -7,11 +8,13 @@ import 'task_dialog.dart';
 
 class TaskDetailDrawer extends StatefulWidget {
   final String projectId;
+  final List<String> memberEmails;
   final TaskModel task;
 
   const TaskDetailDrawer({
     super.key,
     required this.projectId,
+    this.memberEmails = const [],
     required this.task,
   });
 
@@ -106,6 +109,7 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                         context: context,
                         builder: (_) => TaskDialog(
                           projectId: widget.projectId,
+                          memberEmails: widget.memberEmails,
                           existingTask: task,
                         ),
                       );
@@ -113,8 +117,11 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                   ),
                   IconButton(
                     tooltip: 'Xóa công việc',
-                    icon: const Icon(Icons.delete_outline,
-                        size: 20, color: Colors.red),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
                     onPressed: _confirmDelete,
                   ),
                   IconButton(
@@ -144,8 +151,10 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Trạng thái: ',
-                          style: TextStyle(color: Color(0xFF64748B))),
+                      const Text(
+                        'Trạng thái: ',
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
                       DropdownButton<String>(
                         value: _currentStatus,
                         underline: const SizedBox(),
@@ -155,11 +164,17 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                         ),
                         items: const [
                           DropdownMenuItem(
-                              value: 'TODO', child: Text('Cần làm')),
+                            value: 'TODO',
+                            child: Text('Cần làm'),
+                          ),
                           DropdownMenuItem(
-                              value: 'IN_PROGRESS', child: Text('Đang làm')),
+                            value: 'IN_PROGRESS',
+                            child: Text('Đang làm'),
+                          ),
                           DropdownMenuItem(
-                              value: 'DONE', child: Text('Hoàn thành')),
+                            value: 'DONE',
+                            child: Text('Hoàn thành'),
+                          ),
                         ],
                         onChanged: (val) async {
                           if (val != null) {
@@ -177,13 +192,14 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.person_outline,
-                          size: 16, color: Color(0xFF64748B)),
+                      const Icon(
+                        Icons.person_outline,
+                        size: 16,
+                        color: Color(0xFF64748B),
+                      ),
                       const SizedBox(width: 4),
                       Text(
-                        task.assignee.isEmpty
-                            ? 'Chưa giao'
-                            : task.assignee,
+                        task.assignee.isEmpty ? 'Chưa giao' : task.assignee,
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF334155),
@@ -235,7 +251,9 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
               Expanded(
                 child: StreamBuilder<List<CommentModel>>(
                   stream: _kanbanService.getCommentsStream(
-                      widget.projectId, task.id),
+                    widget.projectId,
+                    task.id,
+                  ),
                   builder: (context, snap) {
                     final comments = snap.data ?? [];
                     if (comments.isEmpty) {
@@ -248,7 +266,7 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                     }
                     return ListView.separated(
                       itemCount: comments.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, idx) {
                         final c = comments[idx];
                         return Container(
@@ -307,7 +325,9 @@ class _TaskDetailDrawerState extends State<TaskDetailDrawer> {
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF2563EB),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                     ),
                   ),
                 ],

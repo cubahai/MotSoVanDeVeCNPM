@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../models/task_model.dart';
 
 class DashboardView extends StatelessWidget {
   final String projectName;
+  final List<String> memberEmails;
   final List<TaskModel> tasks;
 
   const DashboardView({
     super.key,
     required this.projectName,
+    required this.memberEmails,
     required this.tasks,
   });
 
@@ -21,6 +24,12 @@ class DashboardView extends StatelessWidget {
     final high = tasks.where((t) => t.priority == 'HIGH').length;
     final medium = tasks.where((t) => t.priority == 'MEDIUM').length;
     final low = tasks.where((t) => t.priority == 'LOW').length;
+    final assignees = {
+      ...memberEmails,
+      ...tasks
+          .map((task) => task.assigneeEmail)
+          .where((email) => email.isNotEmpty),
+    };
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -40,17 +49,33 @@ class DashboardView extends StatelessWidget {
           // 4 Thẻ chỉ số KPI
           Row(
             children: [
-              _buildStatCard('Tổng công việc', total, Icons.assignment_outlined,
-                  const Color(0xFF2563EB)),
+              _buildStatCard(
+                'Tổng công việc',
+                total,
+                Icons.assignment_outlined,
+                const Color(0xFF2563EB),
+              ),
               const SizedBox(width: 16),
-              _buildStatCard('Cần làm', todo, Icons.radio_button_unchecked,
-                  const Color(0xFF64748B)),
+              _buildStatCard(
+                'Cần làm',
+                todo,
+                Icons.radio_button_unchecked,
+                const Color(0xFF64748B),
+              ),
               const SizedBox(width: 16),
-              _buildStatCard('Đang làm', inProgress, Icons.timelapse_rounded,
-                  const Color(0xFFD97706)),
+              _buildStatCard(
+                'Đang làm',
+                inProgress,
+                Icons.timelapse_rounded,
+                const Color(0xFFD97706),
+              ),
               const SizedBox(width: 16),
-              _buildStatCard('Hoàn thành', done, Icons.check_circle_outline,
-                  const Color(0xFF16A34A)),
+              _buildStatCard(
+                'Hoàn thành',
+                done,
+                Icons.check_circle_outline,
+                const Color(0xFF16A34A),
+              ),
             ],
           ),
           const SizedBox(height: 24),
@@ -64,10 +89,18 @@ class DashboardView extends StatelessWidget {
                   title: 'Phân bổ theo trạng thái',
                   items: [
                     _BarItem('Cần làm', todo, total, const Color(0xFF64748B)),
-                    _BarItem('Đang làm', inProgress, total,
-                        const Color(0xFF2563EB)),
                     _BarItem(
-                        'Hoàn thành', done, total, const Color(0xFF16A34A)),
+                      'Đang làm',
+                      inProgress,
+                      total,
+                      const Color(0xFF2563EB),
+                    ),
+                    _BarItem(
+                      'Hoàn thành',
+                      done,
+                      total,
+                      const Color(0xFF16A34A),
+                    ),
                   ],
                 ),
               ),
@@ -76,15 +109,48 @@ class DashboardView extends StatelessWidget {
                 child: _buildBreakdownCard(
                   title: 'Phân bổ theo độ ưu tiên',
                   items: [
-                    _BarItem('Ưu tiên cao', high, total,
-                        const Color(0xFFDC2626)),
-                    _BarItem('Trung bình', medium, total,
-                        const Color(0xFFD97706)),
                     _BarItem(
-                        'Ưu tiên thấp', low, total, const Color(0xFF0284C7)),
+                      'Ưu tiên cao',
+                      high,
+                      total,
+                      const Color(0xFFDC2626),
+                    ),
+                    _BarItem(
+                      'Trung bình',
+                      medium,
+                      total,
+                      const Color(0xFFD97706),
+                    ),
+                    _BarItem(
+                      'Ưu tiên thấp',
+                      low,
+                      total,
+                      const Color(0xFF0284C7),
+                    ),
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildBreakdownCard(
+            title: 'Phân bổ theo người phụ trách',
+            items: [
+              ...assignees.map(
+                (email) => _BarItem(
+                  email,
+                  tasks.where((task) => task.assigneeEmail == email).length,
+                  total,
+                  const Color(0xFF2563EB),
+                ),
+              ),
+              if (tasks.any((task) => task.assigneeEmail.isEmpty))
+                _BarItem(
+                  'Chưa giao',
+                  tasks.where((task) => task.assigneeEmail.isEmpty).length,
+                  total,
+                  const Color(0xFF94A3B8),
+                ),
             ],
           ),
         ],
@@ -171,15 +237,21 @@ class DashboardView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(item.label,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF334155))),
+                      Text(
+                        item.label,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
                       const Spacer(),
-                      Text('${item.count} ($percent%)',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B))),
+                      Text(
+                        '${item.count} ($percent%)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),

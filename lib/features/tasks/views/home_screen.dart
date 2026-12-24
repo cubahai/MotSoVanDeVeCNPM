@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+
 import '../models/task_model.dart';
 import '../../projects/models/project_model.dart';
 import '../../../data/datasources/remote/auth_service.dart';
 import '../../../data/datasources/remote/kanban_service.dart';
+import '../../../data/datasources/remote/workspace_service.dart';
 import '../../../shared/widgets/task_dialog.dart';
+import '../../workspaces/models/workspace_model.dart';
+import '../../workspaces/views/workspace_dialogs.dart';
 import 'kanban_board_view.dart';
 import 'task_list_view.dart';
 import 'dashboard_view.dart';
 import '../../projects/views/project_sidebar_view.dart';
-
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -20,12 +23,21 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _authService = AuthService();
   final _kanbanService = KanbanService();
+  final _workspaceService = WorkspaceService();
   final _searchController = TextEditingController();
 
+  String? _selectedWorkspaceId;
   String? _selectedProjectId;
+  String? _migrationError;
   String _searchQuery = '';
   String _selectedPriority = 'ALL'; // ALL, HIGH, MEDIUM, LOW
   int _viewMode = 0; // 0: Kanban, 1: List View, 2: Dashboard
+
+  @override
+  void initState() {
+    super.initState();
+    _migrateLegacyProjects();
+  }
 
   @override
   void dispose() {
@@ -34,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Hộp thoại tạo dự án mới
-  Future<void> _showCreateProjectDialog() async {
+  Future<void> _showCreateProjectDialog(WorkspaceModel workspace) async {
     final nameController = TextEditingController();
     final descController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -86,6 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 nameController.text,
                 descController.text,
                 uid,
+                workspace.id,
               );
               if (ctx.mounted) Navigator.pop(ctx);
             },
@@ -96,99 +109,245 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _createWorkspace() async {
+    final name = await WorkspaceDialogs.showCreateWorkspace(context);
+    if (name == null || !mounted) return;
+
+    try {
+      final workspaceId = await _workspaceService.createWorkspace(
+        name: name,
+        ownerId: _authService.currentUser!.uid,
+        ownerEmail: _authService.currentUser!.email ?? '',
+      );
+      if (mounted) setState(() => _selectedWorkspaceId = workspaceId);
+    } catch (error) {
+      _showError('Không thể tạo workspace: $error');
+    }
+  }
+
+  Future<void> _addWorkspaceMember(WorkspaceModel workspace) async {
+    final userId = _authService.currentUser?.uid;
+    if (userId == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) =>
+          WorkspaceMembersDialog(workspace: workspace, currentUserId: userId),
+    );
+  }
+
+  Future<void> _migrateLegacyProjects() async {
+    final user = _authService.currentUser;
+    if (user == null) return;
+
+    try {
+      await _workspaceService.migrateLegacyProjects(
+        userId: user.uid,
+        userEmail: user.email ?? '',
+      );
+      if (mounted && _migrationError != null) {
+        setState(() => _migrationError = null);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _migrationError = error.toString());
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _buildWorkspaceScaffold({
+    required List<WorkspaceModel> workspaces,
+    required WorkspaceModel? selectedWorkspace,
+    required List<ProjectModel> projects,
+    required ProjectModel? selectedProject,
+    required String userEmail,
+    required Widget content,
+  }) {
+    return Scaffold(
+      body: Column(
+        children: [
+          if (_migrationError != null)
+            MaterialBanner(
+              content: Text('Không thể chuyển dự án cũ: $_migrationError'),
+              actions: [
+                TextButton(
+                  onPressed: _migrateLegacyProjects,
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          Expanded(
+            child: Row(
+              children: [
+                ProjectSidebarView(
+                  workspaces: workspaces,
+                  selectedWorkspace: selectedWorkspace,
+                  projects: projects,
+                  selectedProject: selectedProject,
+                  userEmail: userEmail,
+                  onProjectSelected: (projectId) =>
+                      setState(() => _selectedProjectId = projectId),
+                  onWorkspaceSelected: (workspaceId) {
+                    setState(() {
+                      _selectedWorkspaceId = workspaceId;
+                      _selectedProjectId = null;
+                    });
+                  },
+                  onCreateWorkspace: _createWorkspace,
+                  onAddMember: () {
+                    if (selectedWorkspace != null) {
+                      _addWorkspaceMember(selectedWorkspace);
+                    }
+                  },
+                  onCreateProject: () {
+                    if (selectedWorkspace != null) {
+                      _showCreateProjectDialog(selectedWorkspace);
+                    }
+                  },
+                  onSignOut: _authService.signOut,
+                ),
+                Expanded(child: content),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _authService.currentUser;
     final userEmail = user?.email ?? 'user@example.com';
-    final ownerId = user?.uid ?? '';
+    final userId = user?.uid ?? '';
 
-    return StreamBuilder<List<ProjectModel>>(
-      stream: _kanbanService.getProjectsStream(ownerId),
-      builder: (context, projectSnap) {
-        final projects = projectSnap.data ?? [];
-
-        // Tự động chọn dự án đầu tiên nếu chưa chọn dự án nào
-        ProjectModel? selectedProject;
-        if (projects.isNotEmpty) {
-          selectedProject = projects.firstWhere(
-            (p) => p.id == _selectedProjectId,
-            orElse: () => projects.first,
+    return StreamBuilder<List<WorkspaceModel>>(
+      stream: _workspaceService.getWorkspacesStream(userId),
+      builder: (context, workspaceSnap) {
+        if (workspaceSnap.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Text('Không thể tải workspace: ${workspaceSnap.error}'),
+            ),
           );
-          _selectedProjectId = selectedProject.id;
-        } else {
-          _selectedProjectId = null;
+        }
+        if (!workspaceSnap.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
-        return Scaffold(
-          body: Row(
-            children: [
-              // 1. SIDEBAR BÊN TRÁI (260px)
-              ProjectSidebarView(
-                projects: projects,
-                selectedProject: selectedProject,
+        final workspaces = workspaceSnap.data!;
+        WorkspaceModel? selectedWorkspace;
+        if (workspaces.isNotEmpty) {
+          selectedWorkspace = workspaces.firstWhere(
+            (workspace) => workspace.id == _selectedWorkspaceId,
+            orElse: () => workspaces.first,
+          );
+        }
+
+        if (selectedWorkspace == null) {
+          return _buildWorkspaceScaffold(
+            workspaces: workspaces,
+            selectedWorkspace: null,
+            projects: const [],
+            selectedProject: null,
+            userEmail: userEmail,
+            content: _buildEmptyWorkspaceState(),
+          );
+        }
+
+        return StreamBuilder<List<ProjectModel>>(
+          stream: _kanbanService.getProjectsStream(selectedWorkspace.id),
+          builder: (context, projectSnap) {
+            if (projectSnap.hasError) {
+              return _buildWorkspaceScaffold(
+                workspaces: workspaces,
+                selectedWorkspace: selectedWorkspace,
+                projects: const [],
+                selectedProject: null,
                 userEmail: userEmail,
-                onProjectSelected: (projectId) =>
-                    setState(() => _selectedProjectId = projectId),
-                onCreateProject: _showCreateProjectDialog,
-                onSignOut: () {
-                  _authService.signOut();
-                },
-              ),
+                content: Center(
+                  child: Text('Không thể tải dự án: ${projectSnap.error}'),
+                ),
+              );
+            }
+            final projects = projectSnap.data ?? [];
+            ProjectModel? selectedProject;
+            if (projects.isNotEmpty) {
+              selectedProject = projects.firstWhere(
+                (project) => project.id == _selectedProjectId,
+                orElse: () => projects.first,
+              );
+              _selectedProjectId = selectedProject.id;
+            } else {
+              _selectedProjectId = null;
+            }
 
-              // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
-              Expanded(
-                child: selectedProject == null
-                    ? _buildEmptyProjectState()
-                    : StreamBuilder<List<TaskModel>>(
-                        stream:
-                            _kanbanService.getTasksStream(selectedProject.id),
-                        builder: (context, taskSnap) {
-                          final allTasks = taskSnap.data ?? [];
-
-                          // Tính % hoàn thành
-                          final doneCount = allTasks
-                              .where((t) => t.status == 'DONE')
-                              .length;
-                          final progress = allTasks.isEmpty
-                              ? 0.0
-                              : doneCount / allTasks.length;
-
-                          // Lọc theo từ khóa và mức độ ưu tiên
-                          final filteredTasks = allTasks.where((task) {
-                            final matchesQuery = _searchQuery.isEmpty ||
-                                task.title
-                                    .toLowerCase()
-                                    .contains(_searchQuery.toLowerCase()) ||
-                                task.description
-                                    .toLowerCase()
-                                    .contains(_searchQuery.toLowerCase());
-                            final matchesPriority =
-                                _selectedPriority == 'ALL' ||
-                                    task.priority == _selectedPriority;
-                            return matchesQuery && matchesPriority;
-                          }).toList();
-
-                          return Column(
-                            children: [
-                              _buildTopHeader(
-                                selectedProject!,
-                                progress,
-                                allTasks.length,
-                              ),
-                              Expanded(
-                                child: _buildMainContent(
-                                  selectedProject,
-                                  filteredTasks,
-                                  allTasks,
-                                ),
-                              ),
-                            ],
+            return _buildWorkspaceScaffold(
+              workspaces: workspaces,
+              selectedWorkspace: selectedWorkspace,
+              projects: projects,
+              selectedProject: selectedProject,
+              userEmail: userEmail,
+              content: selectedProject == null
+                  ? _buildEmptyProjectState(selectedWorkspace!)
+                  : StreamBuilder<List<TaskModel>>(
+                      stream: _kanbanService.getTasksStream(selectedProject.id),
+                      builder: (context, taskSnap) {
+                        if (taskSnap.hasError) {
+                          return Center(
+                            child: Text(
+                              'Không thể tải công việc: ${taskSnap.error}',
+                            ),
                           );
-                        },
-                      ),
-              ),
-            ],
-          ),
+                        }
+                        final allTasks = taskSnap.data ?? [];
+                        final doneCount = allTasks
+                            .where((task) => task.status == 'DONE')
+                            .length;
+                        final progress = allTasks.isEmpty
+                            ? 0.0
+                            : doneCount / allTasks.length;
+                        final filteredTasks = allTasks.where((task) {
+                          final matchesQuery =
+                              _searchQuery.isEmpty ||
+                              task.title.toLowerCase().contains(
+                                _searchQuery.toLowerCase(),
+                              ) ||
+                              task.description.toLowerCase().contains(
+                                _searchQuery.toLowerCase(),
+                              );
+                          final matchesPriority =
+                              _selectedPriority == 'ALL' ||
+                              task.priority == _selectedPriority;
+                          return matchesQuery && matchesPriority;
+                        }).toList();
+
+                        return Column(
+                          children: [
+                            _buildTopHeader(
+                              selectedProject!,
+                              progress,
+                              allTasks.length,
+                              selectedWorkspace!.memberEmails,
+                            ),
+                            Expanded(
+                              child: _buildMainContent(
+                                selectedProject,
+                                filteredTasks,
+                                allTasks,
+                                selectedWorkspace.memberEmails,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            );
+          },
         );
       },
     );
@@ -199,6 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ProjectModel project,
     double progress,
     int totalTasks,
+    List<String> memberEmails,
   ) {
     final percentText = '${(progress * 100).round()}%';
 
@@ -277,17 +437,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           hintText: 'Tìm kiếm công việc...',
                           hintStyle: const TextStyle(fontSize: 13),
                           prefixIcon: const Icon(Icons.search, size: 18),
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 0),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0,
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(20),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE2E8F0),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(20),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE2E8F0),
+                            ),
                           ),
                         ),
                       ),
@@ -312,10 +475,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'ALL', child: Text('Độ ưu tiên')),
+                          value: 'ALL',
+                          child: Text('Độ ưu tiên'),
+                        ),
                         DropdownMenuItem(value: 'HIGH', child: Text('Cao')),
                         DropdownMenuItem(
-                            value: 'MEDIUM', child: Text('Trung bình')),
+                          value: 'MEDIUM',
+                          child: Text('Trung bình'),
+                        ),
                         DropdownMenuItem(value: 'LOW', child: Text('Thấp')),
                       ],
                       onChanged: (val) {
@@ -365,7 +532,10 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               showDialog(
                 context: context,
-                builder: (_) => TaskDialog(projectId: project.id),
+                builder: (_) => TaskDialog(
+                  projectId: project.id,
+                  memberEmails: memberEmails,
+                ),
               );
             },
             icon: const Icon(Icons.add, size: 18),
@@ -389,27 +559,31 @@ class _HomeScreenState extends State<HomeScreen> {
     ProjectModel project,
     List<TaskModel> filteredTasks,
     List<TaskModel> allTasks,
+    List<String> memberEmails,
   ) {
     switch (_viewMode) {
       case 1:
         return TaskListView(
           projectId: project.id,
+          memberEmails: memberEmails,
           tasks: filteredTasks,
         );
       case 2:
         return DashboardView(
           projectName: project.name,
+          memberEmails: memberEmails,
           tasks: allTasks,
         );
       default:
         return KanbanBoardView(
           projectId: project.id,
+          memberEmails: memberEmails,
           tasks: filteredTasks,
         );
     }
   }
 
-  Widget _buildEmptyProjectState() {
+  Widget _buildEmptyProjectState(WorkspaceModel workspace) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -435,9 +609,41 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: _showCreateProjectDialog,
+            onPressed: () => _showCreateProjectDialog(workspace),
             icon: const Icon(Icons.add),
             label: const Text('Tạo dự án mới'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyWorkspaceState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.groups_outlined, size: 64, color: Color(0xFFCBD5E1)),
+          const SizedBox(height: 16),
+          const Text(
+            'Chưa có workspace nào',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF334155),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Tạo workspace để tổ chức dự án và mời thành viên cùng làm việc.',
+            style: TextStyle(color: Color(0xFF64748B)),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _createWorkspace,
+            icon: const Icon(Icons.add_business_outlined),
+            label: const Text('Tạo workspace'),
           ),
         ],
       ),

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+
 import '../../features/tasks/models/task_model.dart';
 import '../../data/datasources/remote/auth_service.dart';
 import '../../data/datasources/remote/kanban_service.dart';
 
 class TaskDialog extends StatefulWidget {
   final String projectId;
+  final List<String> memberEmails;
   final TaskModel? existingTask;
   final String initialStatus;
 
   const TaskDialog({
     super.key,
     required this.projectId,
+    this.memberEmails = const [],
     this.existingTask,
     this.initialStatus = 'TODO',
   });
@@ -24,10 +27,10 @@ class _TaskDialogState extends State<TaskDialog> {
   final _kanbanService = KanbanService();
   late final TextEditingController _titleController;
   late final TextEditingController _descController;
-  late final TextEditingController _assigneeController;
 
   late String _status;
   late String _priority;
+  late String _assigneeEmail;
   late DateTime _dueDate;
   bool _isSaving = false;
 
@@ -37,9 +40,9 @@ class _TaskDialogState extends State<TaskDialog> {
     final t = widget.existingTask;
     _titleController = TextEditingController(text: t?.title ?? '');
     _descController = TextEditingController(text: t?.description ?? '');
-    _assigneeController = TextEditingController(
-      text: t?.assigneeEmail ?? (AuthService().currentUser?.email ?? ''),
-    );
+    _assigneeEmail =
+        (t?.assigneeEmail ?? (AuthService().currentUser?.email ?? ''))
+            .toLowerCase();
     _status = t?.status ?? widget.initialStatus;
     _priority = t?.priority ?? 'MEDIUM';
     _dueDate = t?.dueDate ?? DateTime.now().add(const Duration(days: 3));
@@ -49,7 +52,6 @@ class _TaskDialogState extends State<TaskDialog> {
   void dispose() {
     _titleController.dispose();
     _descController.dispose();
-    _assigneeController.dispose();
     super.dispose();
   }
 
@@ -76,7 +78,7 @@ class _TaskDialogState extends State<TaskDialog> {
         description: _descController.text.trim(),
         status: _status,
         priority: _priority,
-        assigneeEmail: _assigneeController.text.trim(),
+        assigneeEmail: _assigneeEmail,
         dueDate: _dueDate,
         createdAt: widget.existingTask?.createdAt ?? DateTime.now(),
       );
@@ -132,19 +134,26 @@ class _TaskDialogState extends State<TaskDialog> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                 Expanded(
+                    Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _status,
                         isExpanded: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Trạng thái'),
+                        decoration: const InputDecoration(
+                          labelText: 'Trạng thái',
+                        ),
                         items: const [
                           DropdownMenuItem(
-                              value: 'TODO', child: Text('Cần làm')),
+                            value: 'TODO',
+                            child: Text('Cần làm'),
+                          ),
                           DropdownMenuItem(
-                              value: 'IN_PROGRESS', child: Text('Đang làm')),
+                            value: 'IN_PROGRESS',
+                            child: Text('Đang làm'),
+                          ),
                           DropdownMenuItem(
-                              value: 'DONE', child: Text('Hoàn thành')),
+                            value: 'DONE',
+                            child: Text('Hoàn thành'),
+                          ),
                         ],
                         onChanged: (val) {
                           if (val != null) setState(() => _status = val);
@@ -155,12 +164,15 @@ class _TaskDialogState extends State<TaskDialog> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _priority,
-                        decoration:
-                            const InputDecoration(labelText: 'Độ ưu tiên'),
+                        decoration: const InputDecoration(
+                          labelText: 'Độ ưu tiên',
+                        ),
                         items: const [
                           DropdownMenuItem(value: 'HIGH', child: Text('Cao')),
                           DropdownMenuItem(
-                              value: 'MEDIUM', child: Text('Trung bình')),
+                            value: 'MEDIUM',
+                            child: Text('Trung bình'),
+                          ),
                           DropdownMenuItem(value: 'LOW', child: Text('Thấp')),
                         ],
                         onChanged: (val) {
@@ -171,38 +183,40 @@ class _TaskDialogState extends State<TaskDialog> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _assigneeController,
-                        decoration: const InputDecoration(
-                          labelText: 'Email người phụ trách',
-                          prefixIcon: Icon(Icons.person_outline, size: 20),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: InkWell(
-                        onTap: _pickDueDate,
-                        borderRadius: BorderRadius.circular(8),
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Hạn hoàn thành',
-                            prefixIcon:
-                                Icon(Icons.calendar_today_outlined, size: 18),
-                          ),
-                          child: Text(
-                            dateText,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
+                DropdownButtonFormField<String>(
+                  initialValue: _assigneeEmail,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Người phụ trách',
+                    prefixIcon: Icon(Icons.person_outline, size: 20),
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Chưa giao')),
+                    ...{
+                      ...widget.memberEmails,
+                      if (_assigneeEmail.isNotEmpty) _assigneeEmail,
+                    }.map(
+                      (email) => DropdownMenuItem(
+                        value: email,
+                        child: Text(email, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],
+                  onChanged: (email) {
+                    if (email != null) setState(() => _assigneeEmail = email);
+                  },
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  onTap: _pickDueDate,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Hạn hoàn thành',
+                      prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    ),
+                    child: Text(dateText, style: const TextStyle(fontSize: 14)),
+                  ),
                 ),
               ],
             ),
@@ -219,9 +233,9 @@ class _TaskDialogState extends State<TaskDialog> {
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF2563EB),
           ),
-          child: Text(_isSaving
-              ? 'Đang lưu...'
-              : (isEdit ? 'Cập nhật' : 'Tạo công việc')),
+          child: Text(
+            _isSaving ? 'Đang lưu...' : (isEdit ? 'Cập nhật' : 'Tạo công việc'),
+          ),
         ),
       ],
     );

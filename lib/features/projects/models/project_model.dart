@@ -5,6 +5,7 @@ class ProjectModel {
   final String name;
   final String description;
   final String ownerId;
+  final String workspaceId;
   final DateTime createdAt;
 
   ProjectModel({
@@ -12,6 +13,7 @@ class ProjectModel {
     required this.name,
     required this.description,
     required this.ownerId,
+    this.workspaceId = '',
     required this.createdAt,
   });
 
@@ -22,6 +24,7 @@ class ProjectModel {
       name: data['name'] ?? '',
       description: data['description'] ?? '',
       ownerId: data['ownerId'] ?? '',
+      workspaceId: data['workspaceId'] as String? ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -31,6 +34,7 @@ class ProjectModel {
       'name': name,
       'description': description,
       'ownerId': ownerId,
+      'workspaceId': workspaceId,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }

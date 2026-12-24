@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/task_model.dart';
 import '../../../data/datasources/remote/kanban_service.dart';
 import '../../../shared/widgets/task_detail_drawer.dart';
@@ -6,19 +7,22 @@ import '../../../shared/widgets/task_dialog.dart';
 
 class KanbanBoardView extends StatelessWidget {
   final String projectId;
+  final List<String> memberEmails;
   final List<TaskModel> tasks;
 
   const KanbanBoardView({
     super.key,
     required this.projectId,
+    required this.memberEmails,
     required this.tasks,
   });
 
   @override
   Widget build(BuildContext context) {
     final todoTasks = tasks.where((t) => t.status == 'TODO').toList();
-    final inProgressTasks =
-        tasks.where((t) => t.status == 'IN_PROGRESS').toList();
+    final inProgressTasks = tasks
+        .where((t) => t.status == 'IN_PROGRESS')
+        .toList();
     final doneTasks = tasks.where((t) => t.status == 'DONE').toList();
 
     return Padding(
@@ -29,6 +33,7 @@ class KanbanBoardView extends StatelessWidget {
           Expanded(
             child: _KanbanColumn(
               projectId: projectId,
+              memberEmails: memberEmails,
               title: 'Cần làm',
               statusKey: 'TODO',
               accentColor: const Color(0xFF64748B),
@@ -39,6 +44,7 @@ class KanbanBoardView extends StatelessWidget {
           Expanded(
             child: _KanbanColumn(
               projectId: projectId,
+              memberEmails: memberEmails,
               title: 'Đang làm',
               statusKey: 'IN_PROGRESS',
               accentColor: const Color(0xFF2563EB),
@@ -49,6 +55,7 @@ class KanbanBoardView extends StatelessWidget {
           Expanded(
             child: _KanbanColumn(
               projectId: projectId,
+              memberEmails: memberEmails,
               title: 'Hoàn thành',
               statusKey: 'DONE',
               accentColor: const Color(0xFF16A34A),
@@ -63,6 +70,7 @@ class KanbanBoardView extends StatelessWidget {
 
 class _KanbanColumn extends StatelessWidget {
   final String projectId;
+  final List<String> memberEmails;
   final String title;
   final String statusKey;
   final Color accentColor;
@@ -70,6 +78,7 @@ class _KanbanColumn extends StatelessWidget {
 
   const _KanbanColumn({
     required this.projectId,
+    required this.memberEmails,
     required this.title,
     required this.statusKey,
     required this.accentColor,
@@ -129,8 +138,10 @@ class _KanbanColumn extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
@@ -153,6 +164,7 @@ class _KanbanColumn extends StatelessWidget {
                         context: context,
                         builder: (_) => TaskDialog(
                           projectId: projectId,
+                          memberEmails: memberEmails,
                           initialStatus: statusKey,
                         ),
                       );
@@ -179,11 +191,12 @@ class _KanbanColumn extends StatelessWidget {
                       )
                     : ListView.separated(
                         itemCount: tasks.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, index) {
                           final task = tasks[index];
                           return _DraggableTaskCard(
                             projectId: projectId,
+                            memberEmails: memberEmails,
                             task: task,
                           );
                         },
@@ -199,10 +212,12 @@ class _KanbanColumn extends StatelessWidget {
 
 class _DraggableTaskCard extends StatelessWidget {
   final String projectId;
+  final List<String> memberEmails;
   final TaskModel task;
 
   const _DraggableTaskCard({
     required this.projectId,
+    required this.memberEmails,
     required this.task,
   });
 
@@ -230,6 +245,7 @@ class _DraggableTaskCard extends StatelessWidget {
           context: context,
           builder: (_) => TaskDetailDrawer(
             projectId: projectId,
+            memberEmails: memberEmails,
             task: task,
           ),
         );
@@ -269,17 +285,17 @@ class _DraggableTaskCard extends StatelessWidget {
                 task.description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
             ],
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.person_outline,
-                    size: 14, color: Color(0xFF94A3B8)),
+                const Icon(
+                  Icons.person_outline,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
@@ -292,8 +308,11 @@ class _DraggableTaskCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Icon(Icons.chat_bubble_outline,
-                    size: 14, color: Color(0xFF94A3B8)),
+                const Icon(
+                  Icons.chat_bubble_outline,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
               ],
             ),
           ],

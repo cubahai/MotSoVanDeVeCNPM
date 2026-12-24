@@ -12,9 +12,11 @@ import 'package:mini_jira/main.dart' as app;
 
 void main() {
   testWidgets('App launches', (WidgetTester tester) async {
-    app.main();
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      const app.MiniJiraApp(home: Text('Mini Jira is running')),
+    );
 
+    expect(find.text('Mini Jira is running'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

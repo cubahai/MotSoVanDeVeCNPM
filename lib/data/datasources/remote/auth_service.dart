@@ -14,7 +14,7 @@ class AuthService {
   /// Đăng nhập bằng Email & Mật khẩu
   Future<UserCredential> signIn(String email, String password) async {
     return await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password: password.trim(),
     );
   }
@@ -26,8 +26,9 @@ class AuthService {
     required String fullName,
     required String address,
   }) async {
+    final normalizedEmail = email.trim().toLowerCase();
     final credential = await _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
+      email: normalizedEmail,
       password: password.trim(),
     );
 
@@ -39,7 +40,7 @@ class AuthService {
       // 2. Lưu đầy đủ hồ sơ người dùng vào collection 'users' trên Firestore
       await _db.collection('users').doc(user.uid).set({
         'uid': user.uid,
-        'email': email.trim(),
+        'email': normalizedEmail,
         'fullName': fullName.trim(),
         'address': address.trim(),
         'createdAt': Timestamp.now(),

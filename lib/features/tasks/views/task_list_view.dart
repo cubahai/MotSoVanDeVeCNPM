@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/task_model.dart';
 import '../../../data/datasources/remote/kanban_service.dart';
 import '../../../shared/widgets/task_detail_drawer.dart';
@@ -6,11 +7,13 @@ import '../../../shared/widgets/task_dialog.dart';
 
 class TaskListView extends StatelessWidget {
   final String projectId;
+  final List<String> memberEmails;
   final List<TaskModel> tasks;
 
   const TaskListView({
     super.key,
     required this.projectId,
+    required this.memberEmails,
     required this.tasks,
   });
 
@@ -47,44 +50,59 @@ class TaskListView extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: 4,
-                    child: Text('CÔNG VIỆC',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
+                    child: Text(
+                      'CÔNG VIỆC',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
                   Expanded(
                     flex: 2,
-                    child: Text('TRẠNG THÁI',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
+                    child: Text(
+                      'TRẠNG THÁI',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
                   Expanded(
                     flex: 2,
-                    child: Text('ĐỘ ƯU TIÊN',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
+                    child: Text(
+                      'ĐỘ ƯU TIÊN',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text('NGƯỜI PHỤ TRÁCH',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
+                    child: Text(
+                      'NGƯỜI PHỤ TRÁCH',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
                   SizedBox(
                     width: 90,
-                    child: Text('THAO TÁC',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B))),
+                    child: Text(
+                      'THAO TÁC',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -94,7 +112,7 @@ class TaskListView extends StatelessWidget {
             Expanded(
               child: ListView.separated(
                 itemCount: tasks.length,
-                separatorBuilder: (_, __) =>
+                separatorBuilder: (_, _) =>
                     const Divider(height: 1, color: Color(0xFFE2E8F0)),
                 itemBuilder: (context, index) {
                   final task = tasks[index];
@@ -104,13 +122,16 @@ class TaskListView extends StatelessWidget {
                         context: context,
                         builder: (_) => TaskDetailDrawer(
                           projectId: projectId,
+                          memberEmails: memberEmails,
                           task: task,
                         ),
                       );
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -173,13 +194,17 @@ class TaskListView extends StatelessWidget {
                               children: [
                                 IconButton(
                                   tooltip: 'Sửa',
-                                  icon: const Icon(Icons.edit_outlined,
-                                      size: 18, color: Color(0xFF64748B)),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                    color: Color(0xFF64748B),
+                                  ),
                                   onPressed: () {
                                     showDialog(
                                       context: context,
                                       builder: (_) => TaskDialog(
                                         projectId: projectId,
+                                        memberEmails: memberEmails,
                                         existingTask: task,
                                       ),
                                     );
@@ -187,10 +212,15 @@ class TaskListView extends StatelessWidget {
                                 ),
                                 IconButton(
                                   tooltip: 'Xóa',
-                                  icon: const Icon(Icons.delete_outline,
-                                      size: 18, color: Colors.redAccent),
-                                  onPressed: () => KanbanService()
-                                      .deleteTask(projectId, task.id),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                    color: Colors.redAccent,
+                                  ),
+                                  onPressed: () => KanbanService().deleteTask(
+                                    projectId,
+                                    task.id,
+                                  ),
                                 ),
                               ],
                             ),
@@ -244,17 +274,29 @@ class TaskListView extends StatelessWidget {
   Widget _buildPriorityText(String priority) {
     switch (priority) {
       case 'HIGH':
-        return const Text('Cao',
-            style: TextStyle(
-                color: Color(0xFFDC2626), fontWeight: FontWeight.w600));
+        return const Text(
+          'Cao',
+          style: TextStyle(
+            color: Color(0xFFDC2626),
+            fontWeight: FontWeight.w600,
+          ),
+        );
       case 'LOW':
-        return const Text('Thấp',
-            style: TextStyle(
-                color: Color(0xFF0284C7), fontWeight: FontWeight.w600));
+        return const Text(
+          'Thấp',
+          style: TextStyle(
+            color: Color(0xFF0284C7),
+            fontWeight: FontWeight.w600,
+          ),
+        );
       default:
-        return const Text('Trung bình',
-            style: TextStyle(
-                color: Color(0xFFD97706), fontWeight: FontWeight.w600));
+        return const Text(
+          'Trung bình',
+          style: TextStyle(
+            color: Color(0xFFD97706),
+            fontWeight: FontWeight.w600,
+          ),
+        );
     }
   }
 }
